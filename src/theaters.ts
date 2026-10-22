@@ -59,7 +59,7 @@ const parser = (html: string): Theater[] => {
 		.map(row =>
 			Object.assign({}, ...zipWith(ths, row, (k, v) => ({ [k]: v }))),
 		)
-		.filter(row => row.영업상태 === '영업')
+		.filter(row => row.영업상태 === '영업' && row.상설여부 === '상설')
 		.map(row => ({
 			code: row.영화상영관코드,
 			name: row.영화상영관명,
@@ -75,6 +75,7 @@ export const getTheaters =
 		parser(
 			await request(theatersURL, {
 				sSaleStat: '018201', // 영업중
+				sPermYn: 'Y', // 상설
 			}),
 		)
 

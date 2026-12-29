@@ -1,11 +1,6 @@
 # cinema-finder
 보고 싶은 영화를 어디서 언제 상영하는지 알려주는 스크립트. [KOBIS 영화관입장권통합전산망](https://www.kobis.or.kr) 데이터를 사용하고 있습니다.
 
-## build
-```sh
-pnpm i && pnpm build
-```
-
 ## run
 ```console
 # node . [지역] [영화명] [날짜 (YYYYMMDD, 생략가능)]

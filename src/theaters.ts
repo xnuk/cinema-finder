@@ -1,4 +1,3 @@
-import { parse, type HTMLElement, TextNode } from 'node-html-parser'
 import type { HTTPGetRequestText, HTTPGetRequestJson } from './interface.ts'
 
 export interface Theater {
@@ -15,69 +14,96 @@ export interface Schedule {
 	timetable: string[]
 }
 
-const zipWith = <A, B, T>(a: A[], b: B[], func: (a: A, b: B) => T): T[] =>
-	Array.from({ length: Math.min(a.length, b.length) }, (_, i) =>
-		func(a[i]!, b[i]!),
+const splitOnce = (source: string, delim: string): [string, string] | null => {
+	const index = source.indexOf(delim)
+	return index < 0
+		? null
+		: [source.slice(0, index), source.slice(index + delim.length)]
+}
+
+const htmlDecode = (value: string): string =>
+	value
+		.replaceAll('&lt;', '<')
+		.replaceAll('&gt;', '>')
+		.replaceAll('&nbsp;', ' ')
+		.replaceAll('&amp;', '&')
+
+const parser = (html: string): Theater[] | null => {
+	let rest = splitOnce(html, '<table border="1" class="tbl_exc">')?.[1]
+	if (rest == null) return null
+	rest = splitOnce(rest, '</table>')?.[0]
+	if (rest == null) return null
+
+	rest = splitOnce(rest, '<thead>')?.[1]
+	if (rest == null) return null
+	const thead = splitOnce(rest, '</thead>')
+	if (thead == null) return null
+	const headers = Array.from(
+		thead[0].matchAll(/<th [^>]*>([^<]+)<\/th>/g),
+		v => htmlDecode(v[1]!).trim(),
 	)
+	rest = thead[1]
 
-const getText = (v: HTMLElement | TextNode): string => {
-	if (v instanceof TextNode) return v.rawText
+	rest = splitOnce(rest, '<tbody>')?.[1]
+	if (rest == null) return null
+	rest = splitOnce(rest, '</tbody>')?.[0]
+	if (rest == null) return null
 
-	return v.childNodes
-		.filter(z => z instanceof TextNode)
-		.map(z => z.rawText)
-		.join(' ')
+	const theaters: Theater[] = []
+	while (rest != null) {
+		rest = splitOnce(rest, '<tr>')?.[1]
+		if (rest == null) break
+
+		const tr = splitOnce(rest, '</tr>')
+		if (tr == null) return null
+		rest = tr[1]
+
+		const tds = tr[0].matchAll(/<td [^>]*>([^<]*)<\/td>/g)
+		let index = 0
+		const row: Record<string, string> = Object.create(null)
+		for (const td of tds) {
+			const key = headers[index]
+			const value = htmlDecode(td[1]!).trim()
+			if (key != null) row[key] = value
+
+			index += 1
+		}
+
+		const code = row['영화상영관코드']
+		const name = row['영화상영관명']
+		const city = row['광역단체']
+		const area = row['기초단체']
+
+		if (
+			row['영업상태'] === '영업' &&
+			row['상설여부'] === '상설' &&
+			code != null &&
+			name != null &&
+			city != null &&
+			area != null
+		) {
+			theaters.push({ code, name, city, area })
+		}
+	}
+
+	return theaters
 }
 
-const parser = (html: string): Theater[] => {
-	const el = parse(html, {
-		lowerCaseTagName: false,
-		comment: false,
-
-		blockTextElements: {
-			script: false,
-			noscript: false,
-			pre: false,
-			style: false,
-		},
-	})
-
-	if (el instanceof TextNode) return []
-
-	const table = el.querySelector('table.tbl_exc')
-
-	const ths =
-		table?.querySelector('thead')?.querySelectorAll('th').map(getText) ?? []
-
-	const trs =
-		table
-			?.querySelector('tbody')
-			?.querySelectorAll('tr')
-			.map(v => v.querySelectorAll('td').map(getText)) ?? []
-
-	return trs
-		.map(row =>
-			Object.assign({}, ...zipWith(ths, row, (k, v) => ({ [k]: v }))),
-		)
-		.filter(row => row.영업상태 === '영업' && row.상설여부 === '상설')
-		.map(row => ({
-			code: row.영화상영관코드,
-			name: row.영화상영관명,
-			city: row.광역단체,
-			area: row.기초단체,
-		}))
-}
 const theatersURL =
 	'https://www.kobis.or.kr/kobis/business/mast/thea/findTheaterInfoListXls.do'
 
 export const getTheaters =
-	(request: HTTPGetRequestText) => async (): Promise<Theater[]> =>
-		parser(
+	(request: HTTPGetRequestText) => async (): Promise<Theater[]> => {
+		const result = parser(
 			await request(theatersURL, {
 				sSaleStat: '018201', // 영업중
 				sPermYn: 'Y', // 상설
 			}),
 		)
+
+		if (result == null) throw new Error('parse error')
+		return result
+	}
 
 const scheduleURL =
 	'https://www.kobis.or.kr/kobis/business/mast/thea/findSchedule.do'
@@ -98,7 +124,7 @@ export const getSchedule =
 				showTm: timetable,
 			}: any) => ({
 				screen,
-				movie: movie || '',
+				movie: movie ?? '',
 				code,
 				timetable: timetable.split(','),
 			}),

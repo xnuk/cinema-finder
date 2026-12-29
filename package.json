@@ -1,19 +1,17 @@
 {
 	"name": "kobis",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"license": "BSD-3-Clause",
 	"author": "Xnuk Shuman",
 	"type": "module",
-	"main": "./dist/app.js",
+	"main": "src/app.ts",
 	"scripts": {
-		"build": "esbuild ./src/app.ts --bundle '--external:n*' --platform=node --format=esm --target=esnext --outfile=dist/app.js",
-		"run": "node ./dist/app.js",
+		"run": "node ./src/app.ts",
 		"lint": "oxlint --type-aware --type-check"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",
 		"@xnuk/tsconfig": "^4.1.0",
-		"esbuild": "^0.28.2",
 		"oxfmt": "^0.85.0",
 		"oxlint": "^1.100.0",
 		"tsrs": "^7.1.0",

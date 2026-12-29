@@ -1,16 +1,16 @@
 import type { Theater, Schedule } from './theaters.ts'
 import { getSchedule } from './theaters.ts'
-import { HTTPGetRequestJson } from './interface.ts'
+import type { HTTPGetRequestJson } from './interface.ts'
 
 const today = () =>
 	new Date(Date.now() + new Date(0).setUTCHours(9 - 2))
 		.toISOString()
 		.replace(/-|T.*$/g, '')
 
-const searchMethod = (from: string, to: string) => {
-	if (!from) throw new Error('')
+const searchMethod = (source: string, keyword: string) => {
+	if (source === '') throw new Error('')
 
-	return from.includes(to)
+	return source.includes(keyword)
 }
 
 export const search =
@@ -22,7 +22,7 @@ export const search =
 		yyyymmdd: string = today(),
 	): Promise<{ theater: Theater; schedule: Schedule[] }[]> => {
 		const chunks = query.split(' ')
-		const maybe_city = chunks.shift() || ''
+		const maybe_city = chunks.shift() ?? ''
 		const theaters = theater.filter(({ area, city }) => {
 			const spaceless_area = area.replace(/ /g, '')
 			if (searchMethod(city, maybe_city)) {
@@ -34,6 +34,7 @@ export const search =
 			return searchMethod(spaceless_area, query)
 		})
 
+		// TODO: thread pool
 		const schedule_by_theater = await Promise.all(
 			theaters.map(v =>
 				getSchedule(request)(v.code, yyyymmdd).then(
@@ -46,8 +47,6 @@ export const search =
 		)
 		return schedule_by_theater
 			.map(s => {
-				if (!s) return null
-
 				const schedules = s.schedule.filter(v =>
 					searchMethod(v.movie, movie_name),
 				)

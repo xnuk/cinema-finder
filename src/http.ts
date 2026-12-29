@@ -1,5 +1,5 @@
 const firefox =
-	'Mozilla/5.0 (X11; Linux x86_64; rv:67.0) Gecko/20100101 Firefox/67.0'
+	'Mozilla/5.0 (X11; Linux x86_64; rv:163.0) Gecko/20100101 Firefox/163.0'
 
 export const request = (
 	url: URL | string,

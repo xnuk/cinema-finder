@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - uses: pnpm/setup@v3
+
+    - run: pnpm ci
+    - run: pnpm lint
+      env:
+        NO_COLOR: 'true'
